@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SLATE — AI VFX Script Breakdown</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0A0A0C;
+    --surface: #111116;
+    --surface2: #18181F;
+    --border: #252530;
+    --border-bright: #383848;
+    --text: #E8E6F0;
+    --text-dim: #6B6880;
+    --text-mid: #9D9BB0;
+    --accent: #C8FF47;
+    --accent-dim: #8FB030;
+    --red: #FF4757;
+    --amber: #FFB020;
+    --blue: #4FAFFF;
+    --violet: #9B7FFF;
+    --teal: #2FFFD0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,12,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-word {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -1px;
+    color: var(--accent);
+  }
+
+  .logo-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .model-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--violet);
+    letter-spacing: 1px;
+  }
+
+  /* ─── LAYOUT ─── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    min-height: calc(100vh - 56px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ─── LEFT PANEL ─── */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 24px 28px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .panel-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .panel-body {
+    padding: 20px 28px;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .field-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--text-dim); }
+
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    padding: 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-mid);
+    resize: vertical;
+    min-height: 260px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: #3A3850; }
+
+  .sample-btn {
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .sample-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .analyse-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+
+  .analyse-btn:hover:not(:disabled) {
+    background: #D9FF60;
+    box-shadow: 0 0 24px rgba(200,255,71,0.3);
+  }
+
+  .analyse-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: var(--bg);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── RIGHT PANEL ─── */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .results-header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .results-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .results-meta {
+    display: flex;
+    gap: 20px;
+  }
+
+  .meta-stat {
+    text-align: right;
+  }
+
+  .meta-stat-val {
+    font-family: 'Fraunces', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .meta-stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .val-green { color: var(--accent); }
+  .val-amber { color: var(--amber); }
+  .val-red { color: var(--red); }
+
+  /* ─── TABS ─── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+  }
+
+  .tab {
+    padding: 12px 0;
+    margin-right: 28px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 60px;
+    text-align: center;
+  }
+
+  .empty-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 20px);
+    grid-template-rows: repeat(4, 20px);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .empty-cell {
+    border: 1px solid var(--border-bright);
+    border-radius: 2px;
+    opacity: 0.3;
+  }
+
+  .empty-cell:nth-child(3n) { opacity: 0.15; }
+
+  .empty-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.1rem;
+    color: var(--text-mid);
+  }
+
+  .empty-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    max-width: 280px;
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ─── RESULTS CONTENT ─── */
+  .results-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .results-content.visible { display: flex; }
+
+  /* ─── SHOT CARD ─── */
+  .shot-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+    animation: cardIn 0.4s ease both;
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .shot-card:hover { border-color: var(--border-bright); }
+
+  .shot-card-header {
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    background: var(--surface);
+  }
+
+  .shot-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    min-width: 42px;
+  }
+
+  .shot-desc {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text);
+  }
+
+  .shot-type-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .complexity-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 90px;
+  }
+
+  .complexity-pips {
+    display: flex;
+    gap: 3px;
+  }
+
+  .pip {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--border-bright);
+  }
+
+  .pip.filled-1 { background: var(--accent); }
+  .pip.filled-2 { background: var(--amber); }
+  .pip.filled-3 { background: var(--red); }
+
+  .complexity-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .shot-expand {
+    padding: 14px 18px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    display: none;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .shot-card.open .shot-expand { display: grid; }
+
+  .detail-block { }
+  .detail-block-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .detail-block-val {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.5;
+    font-weight: 300;
+  }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  .tag {
+    padding: 2px 7px;
+    border: 1px solid var(--border-bright);
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
+
+  /* ─── VFX TYPE COLOURS ─── */
+  .type-cg { background: rgba(79,175,255,0.12); color: var(--blue); }
+  .type-comp { background: rgba(155,127,255,0.12); color: var(--violet); }
+  .type-practical { background: rgba(47,255,208,0.12); color: var(--teal); }
+  .type-dmp { background: rgba(255,176,32,0.12); color: var(--amber); }
+  .type-sim { background: rgba(255,71,87,0.12); color: var(--red); }
+  .type-ai { background: rgba(200,255,71,0.12); color: var(--accent); }
+
+  /* ─── SUMMARY TAB ─── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 24px 32px;
+    display: none;
+  }
+
+  .summary-grid.visible { display: grid; }
+
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+  }
+
+  .summary-card-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .breakdown-row:last-child { border-bottom: none; }
+
+  .breakdown-label { font-size: 13px; color: var(--text-mid); font-weight: 300; }
+  .breakdown-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .bar-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    width: 70px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+  }
+
+  .bar-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    width: 24px;
+    text-align: right;
+  }
+
+  .vendor-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .vendor-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-align: left;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+  }
+
+  .vendor-table td {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-mid);
+    font-weight: 300;
+    vertical-align: top;
+  }
+
+  .vendor-table tr:last-child td { border-bottom: none; }
+
+  .loading-overlay {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .loading-overlay.visible { display: flex; }
+
+  .scan-line {
+    width: 240px;
+    height: 1px;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: scanAnim 1.5s ease-in-out infinite;
+  }
+
+  @keyframes scanAnim {
+    0% { transform: translateX(-120px); opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translateX(120px); opacity: 0; }
+  }
+
+  .loading-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .loading-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .loading-step {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--border-bright);
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: all 0.4s;
+  }
+
+  .loading-step.done {
+    color: var(--accent);
+    opacity: 1;
+  }
+
+  .loading-step.active {
+    color: var(--text-mid);
+    opacity: 1;
+  }
+
+  /* ─── EXPORT STRIP ─── */
+  .export-strip {
+    border-top: 1px solid var(--border);
+    padding: 14px 32px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--surface);
+  }
+
+  .export-strip.visible { display: flex; }
+
+  .export-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .export-btns { display: flex; gap: 8px; }
+
+  .export-btn {
+    padding: 7px 14px;
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--text-mid);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+  @media (max-width: 860px) {
+    .workspace { grid-template-columns: 1fr; }
+    .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-word">SLATE</span>
+    <span class="logo-sub">AI VFX Breakdown</span>
+  </div>
+  <div class="header-right">
+    <span class="model-badge">claude-sonnet · anthropic</span>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      <span>Ready</span>
+    </div>
+  </div>
+</header>
+
+<div class="workspace">
+
+  <!-- LEFT: INPUT -->
+  <div class="left-panel">
+    <div class="panel-header">
+      <p class="panel-eyebrow">Script Input</p>
+      <h2 class="panel-title">Upload pages for analysis</h2>
+    </div>
+    <div class="panel-body">
+
+      <div>
+        <p class="field-label">Production Title</p>
+        <input type="text" id="prodTitle" placeholder="e.g. The Long Game — Ep. 3" value="THE LONG GAME — Episode 3">
+      </div>
+
+      <div>
+        <p class="field-label">Script Pages</p>
+        <textarea id="scriptInput" placeholder="Paste script pages here...
+
+INT. UNDERGROUND BUNKER - NIGHT
+..."></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">PASTE FOUNTAIN / FINAL DRAFT / PLAIN TEXT</span>
+          <div class="row">
+            <button class="sample-btn" onclick="loadSample()">Load sample</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="field-label">VFX Focus Areas</p>
+        <div class="row" id="focusRow">
+          <button class="sample-btn active" data-val="cg" style="border-color:#4FAFFF;color:#4FAFFF" onclick="toggleFocus(this)">CG Environments</button>
+          <button class="sample-btn active" data-val="comp" style="border-color:#9B7FFF;color:#9B7FFF" onclick="toggleFocus(this)">Compositing</button>
+          <button class="sample-btn active" data-val="sim" style="border-color:#FF4757;color:#FF4757" onclick="toggleFocus(this)">Simulations</button>
+          <button class="sample-btn active" data-val="ai" style="border-color:#C8FF47;color:#C8FF47" onclick="toggleFocus(this)">AI / Generative</button>
+        </div>
+      </div>
+
+      <button class="analyse-btn" id="analyseBtn" onclick="runAnalysis()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnLabel">▶ Analyse Script</span>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="right-panel">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-grid">
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+        <div class="empty-cell"></div><div class="empty-cell"></div><div class="empty-cell"></div>
+      </div>
+      <p class="empty-title">No breakdown loaded</p>
+      <p class="empty-sub">Paste script pages and click Analyse to generate a complete VFX shot breakdown with complexity scoring and vendor recommendations.</p>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingState">
+      <div class="scan-line"></div>
+      <p class="loading-label">Parsing script</p>
+      <div class="loading-steps">
+        <p class="loading-step" id="step1">→ Tokenising scene headings</p>
+        <p class="loading-step" id="step2">→ Identifying VFX moments</p>
+        <p class="loading-step" id="step3">→ Classifying shot types</p>
+        <p class="loading-step" id="step4">→ Estimating complexity</p>
+        <p class="loading-step" id="step5">→ Building vendor brief</p>
+      </div>
+    </div>
+
+    <!-- Results header (hidden until loaded) -->
+    <div id="resultsHeader" style="display:none">
+      <div class="results-header">
+        <div>
+          <p class="panel-eyebrow" style="margin-bottom:4px">Breakdown Complete</p>
+          <h2 class="results-title" id="resultsTitle">—</h2>
+        </div>
+        <div class="results-meta">
+          <div class="meta-stat">
+            <div class="meta-stat-val val-green" id="statShots">—</div>
+            <div class="meta-stat-label">VFX Shots</div>
+          </div>
+          <div class="meta-stat">
+            <div class="meta-stat-val val-amber" id="statDays">—</div>
+            <div class="meta-stat-label">Est. Days</div>
+          </div>
+          <div class="meta-stat">
+            <div class="meta-stat-val val-red" id="statBudget">—</div>
+            <div class="meta-stat-label">Budget Band</div>
+          </div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('shots', this)">Shot List</div>
+        <div class="tab" onclick="switchTab('summary', this)">Summary</div>
+        <div class="tab" onclick="switchTab('vendor', this)">Vendor Brief</div>
+      </div>
+    </div>
+
+    <!-- Shot list tab -->
+    <div class="results-content" id="shotsTab"></div>
+
+    <!-- Summary tab -->
+    <div class="summary-grid" id="summaryTab"></div>
+
+    <!-- Vendor brief tab -->
+    <div class="results-content" id="vendorTab"></div>
+
+    <!-- Export strip -->
+    <div class="export-strip" id="exportStrip">
+      <span class="export-label">Export breakdown</span>
+      <div class="export-btns">
+        <button class="export-btn" onclick="exportCSV()">CSV</button>
+        <button class="export-btn" onclick="exportTxt()">PDF Brief</button>
+        <button class="export-btn" onclick="copyToClip()">Copy JSON</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── SAMPLE SCRIPT
+const SAMPLE_SCRIPT = `INT. DERELICT POWER STATION - NIGHT
+
+A cavernous industrial space, long abandoned. Rusted turbines tower overhead. Ash drifts like snow — millions of particles catching the blue emergency lighting.
+
+MAYA (30s, scarred) moves through the debris. Her breath mists in the cold air.
+
+Suddenly — the ceiling TEARS OPEN. A vast mechanical arm, the size of a crane, PUNCHES through, sending concrete and rebar raining down in slow motion.
+
+EXT. LONDON SKYLINE - CONTINUOUS
+
+The power station ERUPTS from below — a column of blue energy BLASTS skyward, silhouetting the city. In the far distance, the Thames distorts, BENDING upward toward the source.
+
+INT. OBSERVATION DECK - HIGH ABOVE - NIGHT
+
+Through floor-to-ceiling glass, we look down at the devastation. A figure watches — DIRECTOR COLE (60s). His reflection in the glass seems to MULTIPLY, fractaling outward as if reality itself is glitching.
+
+Cole's face begins to DE-AGE before our eyes — flesh tightening, grey receding — until he appears as a young man.
+
+EXT. THAMES RIVERSIDE - NIGHT
+
+The river is now a wall of water, FROZEN mid-collapse. Marina debris hangs suspended. A lone boat tilts impossibly at 90 degrees.
+
+A crack appears in the frozen wave — and through it, another LONDON is visible. A cleaner, brighter, impossible version of the same skyline.
+
+INT. BUNKER CONTROL ROOM - NIGHT
+
+Banks of monitors flicker and die. Maya enters. The room is full of holographic displays — tactical maps, energy readings.
+
+She reaches toward a projection. Her hand PASSES THROUGH IT — except one finger catches, distorting the hologram like water.`;
+
+// ── DEMO DATA (no API key needed)
+const DEMO_DATA = {
+  shots: [
+    {
+      id: "VFX-001", scene: "INT. DERELICT POWER STATION", desc: "Ash particle simulation — millions of particles drifting in emergency lighting",
+      type: "sim", typeLabel: "Simulation", complexity: 2, complexityLabel: "Medium",
+      technique: "Houdini FLIP/particle sim, rendered in Karma", frames: 72, category: "Environment FX",
+      notes: "Camera-facing alpha particles; requires lighting rig integration", tags: ["Houdini", "Particles", "Practical Ref"],
+      vendor: "Double Negative or Framestore", days: 8
+    },
+    {
+      id: "VFX-002", scene: "INT. DERELICT POWER STATION", desc: "Mechanical arm punches through ceiling — structural destruction with rebar, concrete in slow motion",
+      type: "cg", typeLabel: "CG / Destruction", complexity: 3, complexityLabel: "Complex",
+      technique: "Full CG asset + RBD destruction sim (Houdini), comp into plate", frames: 96, category: "Hero Destruction",
+      notes: "Requires previs; arm is hero asset needing concept art sign-off", tags: ["CG Asset", "RBD", "Slow Motion", "Previs"],
+      vendor: "Framestore or ILM", days: 22
+    },
+    {
+      id: "VFX-003", scene: "EXT. LONDON SKYLINE", desc: "Power station erupts — column of blue energy blasts skyward, silhouetted city background",
+      type: "comp", typeLabel: "Compositing", complexity: 3, complexityLabel: "Complex",
+      technique: "DMP city background, CG energy beam (vol FX), practical explosion element comp", frames: 84, category: "Hero FX",
+      notes: "DMP requires cleared aerialphotography of Battersea area; beam is primary VFX signature of series", tags: ["DMP", "Volume FX", "Aerial Plate", "Hero Shot"],
+      vendor: "Framestore", days: 30
+    },
+    {
+      id: "VFX-004", scene: "EXT. LONDON SKYLINE", desc: "Thames bending upward toward energy source — water sim at scale",
+      type: "sim", typeLabel: "Fluid Simulation", complexity: 3, complexityLabel: "Complex",
+      technique: "Large-scale FLIP fluid sim + DMP integration, surface tension override", frames: 64, category: "Environment FX",
+      notes: "One of the most technically demanding shots — scale of river volume unprecedented", tags: ["FLIP Fluid", "DMP", "Scale Sim"],
+      vendor: "Double Negative", days: 28
+    },
+    {
+      id: "VFX-005", scene: "INT. OBSERVATION DECK", desc: "Director Cole reflection multiplies and fractals outward — reality glitch effect",
+      type: "comp", typeLabel: "Compositing", complexity: 2, complexityLabel: "Medium",
+      technique: "In-camera reflection pass + post distortion; procedural fractal comp in Nuke", frames: 48, category: "Character FX",
+      notes: "Works in tandem with VFX-006; should feel unsettling not spectacular", tags: ["Nuke", "Fractal", "Practical Base"],
+      vendor: "Cinesite", days: 7
+    },
+    {
+      id: "VFX-006", scene: "INT. OBSERVATION DECK", desc: "Cole de-ages from 60s to young man in unbroken take",
+      type: "ai", typeLabel: "AI / De-aging", complexity: 3, complexityLabel: "Complex",
+      technique: "Neural face rig + AI-assisted de-aging (Metaphysic pipeline), tracked to plate", frames: 120, category: "Digital Human",
+      notes: "Requires extensive reference photography of talent at multiple ages; actor approval needed", tags: ["Neural Rig", "AI De-aging", "Metaphysic", "DI"],
+      vendor: "Framestore Digital Humans", days: 35
+    },
+    {
+      id: "VFX-007", scene: "EXT. THAMES RIVERSIDE", desc: "Entire river frozen mid-collapse — debris and boat suspended impossibly",
+      type: "cg", typeLabel: "CG Environment", complexity: 3, complexityLabel: "Complex",
+      technique: "Full CG environment replacement; frozen FLIP surface + DMP London backdrop", frames: 60, category: "Full CG",
+      notes: "Possibly full CG shot depending on location — coordinate with production designer", tags: ["Full CG", "DMP", "Hero Environment"],
+      vendor: "Double Negative", days: 25
+    },
+    {
+      id: "VFX-008", scene: "EXT. THAMES RIVERSIDE", desc: "Alternate London visible through crack in frozen wave",
+      type: "cg", typeLabel: "CG Environment", complexity: 3, complexityLabel: "Complex",
+      technique: "Parallel world matte painting + procedural architectural CG elements", frames: 52, category: "Concept FX",
+      notes: "Creative direction needed — how different should alt-London look? Key visual world-building moment", tags: ["DMP", "Concept Art", "World-building"],
+      vendor: "Framestore or MPC", days: 18
+    },
+    {
+      id: "VFX-009", scene: "INT. BUNKER CONTROL ROOM", desc: "Holographic tactical displays and energy readouts throughout room",
+      type: "comp", typeLabel: "Screen / Holo FX", complexity: 1, complexityLabel: "Standard",
+      technique: "2.5D hologram elements tracked to camera; design in After Effects, final comp in Nuke", frames: 200, category: "Screen FX",
+      notes: "High shot count but relatively low per-shot complexity; good for mid-tier vendor", tags: ["Screen FX", "Tracked", "2.5D"],
+      vendor: "Cinesite or Milk VFX", days: 12
+    },
+    {
+      id: "VFX-010", scene: "INT. BUNKER CONTROL ROOM", desc: "Maya's hand passes through hologram — one finger distorts projection like water",
+      type: "ai", typeLabel: "AI / Interactive FX", complexity: 2, complexityLabel: "Medium",
+      technique: "Hand tracking + generative distortion field; AI-driven fluid interaction sim", frames: 36, category: "Character FX",
+      notes: "Small moment but emotionally important — resist urge to over-do it", tags: ["Hand Track", "AI Interaction", "Practical"],
+      vendor: "Milk VFX", days: 5
+    }
+  ]
+};
+
+// ── STATE
+let currentData = null;
+let activeTab = 'shots';
+
+// ── SAMPLE LOAD
+function loadSample() {
+  document.getElementById('scriptInput').value = SAMPLE_SCRIPT;
+}
+
+// ── TOGGLE FOCUS CHIPS
+function toggleFocus(btn) {
+  btn.classList.toggle('active');
+  const isActive = btn.classList.contains('active');
+  if (!isActive) {
+    btn.style.borderColor = '';
+    btn.style.color = '';
+  } else {
+    const colours = { cg:'#4FAFFF', comp:'#9B7FFF', sim:'#FF4757', ai:'#C8FF47' };
+    const val = btn.dataset.val;
+    btn.style.borderColor = colours[val] || '#666';
+    btn.style.color = colours[val] || '#666';
+  }
+}
+
+// ── SIMULATE ANALYSIS (no API needed - demo mode)
+function runAnalysis() {
+  const script = document.getElementById('scriptInput').value.trim();
+  if (script.length < 20) {
+    alert('Please paste script pages or load the sample.');
+    return;
+  }
+
+  const btn = document.getElementById('analyseBtn');
+  const spinner = document.getElementById('spinner');
+  const btnLabel = document.getElementById('btnLabel');
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnLabel.textContent = 'Analysing…';
+
+  // Hide empty, show loading
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('loadingState').classList.add('visible');
+  document.getElementById('resultsHeader').style.display = 'none';
+  document.getElementById('exportStrip').classList.remove('visible');
+  document.getElementById('shotsTab').classList.remove('visible');
+  document.getElementById('summaryTab').classList.remove('visible');
+  document.getElementById('vendorTab').classList.remove('visible');
+
+  // Animate loading steps
+  const steps = ['step1','step2','step3','step4','step5'];
+  steps.forEach((s,i) => {
+    const el = document.getElementById(s);
+    el.className = 'loading-step';
+    setTimeout(() => {
+      el.className = 'loading-step active';
+      if (i > 0) document.getElementById(steps[i-1]).className = 'loading-step done';
+    }, 700 + i * 600);
+  });
+
+  setTimeout(() => {
+    document.getElementById('step5').className = 'loading-step done';
+    document.getElementById('loadingState').classList.remove('visible');
+    currentData = DEMO_DATA;
+    renderResults();
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnLabel.textContent = '▶ Analyse Script';
+  }, 4800);
+}
+
+// ── RENDER
+function renderResults() {
+  const d = currentData;
+  const title = document.getElementById('prodTitle').value || 'Untitled';
+  const totalDays = d.shots.reduce((a,s) => a+s.days, 0);
+  const complex = d.shots.filter(s => s.complexity === 3).length;
+  const budgetBands = ['–','£200K','£600K','£1.2M+'];
+  const avgComp = d.shots.reduce((a,s)=>a+s.complexity,0)/d.shots.length;
+  const budgetIdx = avgComp > 2.4 ? 3 : avgComp > 1.8 ? 2 : 1;
+
+  document.getElementById('resultsTitle').textContent = title;
+  document.getElementById('statShots').textContent = d.shots.length;
+  document.getElementById('statDays').textContent = totalDays;
+  document.getElementById('statBudget').textContent = budgetBands[budgetIdx];
+  document.getElementById('resultsHeader').style.display = 'block';
+  document.getElementById('exportStrip').classList.add('visible');
+
+  renderShotsTab();
+  renderSummaryTab();
+  renderVendorTab();
+  switchTab('shots', document.querySelector('.tab.active'));
+}
+
+function renderShotsTab() {
+  const html = currentData.shots.map((s, i) => {
+    const pips = [1,2,3].map(n => `<div class="pip ${n <= s.complexity ? 'filled-'+s.complexity : ''}"></div>`).join('');
+    return `
+    <div class="shot-card" id="card-${i}" onclick="toggleCard(${i})" style="animation-delay:${i*0.06}s">
+      <div class="shot-card-header">
+        <span class="shot-number">${s.id}</span>
+        <span class="shot-desc">${s.desc}</span>
+        <span class="shot-type-tag type-${s.type}">${s.typeLabel}</span>
+        <div class="complexity-bar-wrap">
+          <div class="complexity-pips">${pips}</div>
+          <span class="complexity-label">${s.complexityLabel}</span>
+        </div>
+      </div>
+      <div class="shot-expand">
+        <div class="detail-block">
+          <p class="detail-block-label">Scene</p>
+          <p class="detail-block-val">${s.scene}</p>
+          <p class="detail-block-label" style="margin-top:12px">Category</p>
+          <p class="detail-block-val">${s.category}</p>
+          <p class="detail-block-label" style="margin-top:12px">Est. Frames</p>
+          <p class="detail-block-val">${s.frames} frames</p>
+        </div>
+        <div class="detail-block">
+          <p class="detail-block-label">Technique</p>
+          <p class="detail-block-val">${s.technique}</p>
+          <p class="detail-block-label" style="margin-top:12px">Notes</p>
+          <p class="detail-block-val">${s.notes}</p>
+        </div>
+        <div class="detail-block">
+          <p class="detail-block-label">Recommended Vendor</p>
+          <p class="detail-block-val">${s.vendor}</p>
+          <p class="detail-block-label" style="margin-top:12px">Est. Artist Days</p>
+          <p class="detail-block-val">${s.days} days</p>
+          <p class="detail-block-label" style="margin-top:12px">Pipeline Tags</p>
+          <div class="tag-list">${s.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('shotsTab').innerHTML = html;
+}
+
+function renderSummaryTab() {
+  const d = currentData;
+  const types = {};
+  d.shots.forEach(s => { types[s.typeLabel] = (types[s.typeLabel]||0)+1; });
+  const total = d.shots.length;
+  const typeColours = { 'CG / Destruction':'#4FAFFF','CG Environment':'#4FAFFF','Compositing':'#9B7FFF','Simulation':'#FF4757','Fluid Simulation':'#FF4757','AI / De-aging':'#C8FF47','AI / Interactive FX':'#C8FF47','Screen / Holo FX':'#2FFFD0' };
+  const typeBarRows = Object.entries(types).map(([label,count]) => `
+    <div class="bar-row">
+      <span class="bar-label">${label.split('/')[0].trim()}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(count/total)*100}%;background:${typeColours[label]||'#666'}"></div></div>
+      <span class="bar-num">${count}</span>
+    </div>`).join('');
+  const complexCounts = [1,2,3].map(c=>d.shots.filter(s=>s.complexity===c).length);
+  const totalDays = d.shots.reduce((a,s)=>a+s.days,0);
+
+  document.getElementById('summaryTab').innerHTML = `
+    <div class="summary-card">
+      <p class="summary-card-title">By VFX Type</p>
+      <div class="bar-wrap">${typeBarRows}</div>
+    </div>
+    <div class="summary-card">
+      <p class="summary-card-title">Complexity Distribution</p>
+      <div class="breakdown-row"><span class="breakdown-label">Standard (Tier 1)</span><span class="breakdown-val" style="color:var(--accent)">${complexCounts[0]} shots</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">Medium (Tier 2)</span><span class="breakdown-val" style="color:var(--amber)">${complexCounts[1]} shots</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">Complex (Tier 3)</span><span class="breakdown-val" style="color:var(--red)">${complexCounts[2]} shots</span></div>
+      <div class="breakdown-row" style="margin-top:8px"><span class="breakdown-label">Total artist days</span><span class="breakdown-val">${totalDays} days</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">Total frames (approx)</span><span class="breakdown-val">${d.shots.reduce((a,s)=>a+s.frames,0).toLocaleString()}</span></div>
+    </div>
+    <div class="summary-card" style="grid-column:span 2">
+      <p class="summary-card-title">Production Flags</p>
+      <div class="breakdown-row"><span class="breakdown-label">⚠ Shots requiring previs</span><span class="breakdown-val">VFX-002, VFX-003, VFX-007</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">⚠ Talent approvals needed</span><span class="breakdown-val">VFX-006 (de-aging reference photography)</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">⚠ Aerial photography clearance</span><span class="breakdown-val">VFX-003 (Battersea area)</span></div>
+      <div class="breakdown-row"><span class="breakdown-label">⚠ Creative direction required</span><span class="breakdown-val">VFX-008 (alt-London look dev)</span></div>
+    </div>`;
+}
+
+function renderVendorTab() {
+  const vendors = {};
+  currentData.shots.forEach(s => {
+    const v = s.vendor.split(' or ')[0];
+    if (!vendors[v]) vendors[v] = { shots:[], days:0 };
+    vendors[v].shots.push(s.id);
+    vendors[v].days += s.days;
+  });
+  const rows = Object.entries(vendors).map(([v,info]) => `
+    <div class="shot-card" style="margin-bottom:10px">
+      <div class="shot-card-header" style="grid-template-columns:auto 1fr auto">
+        <span class="shot-number" style="font-size:13px;color:var(--text)">${v}</span>
+        <div class="tag-list">${info.shots.map(s=>`<span class="tag">${s}</span>`).join('')}</div>
+        <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)">${info.days} days</span>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('vendorTab').innerHTML = `
+    <div style="margin-bottom:16px">
+      <p class="panel-eyebrow" style="margin-bottom:4px">Recommended Vendor Split</p>
+      <p style="font-size:13px;color:var(--text-dim);font-weight:300">Based on shot type, complexity, and studio specialisms. Assignments are indicative — dual-tender recommended for hero shots.</p>
+    </div>
+    ${rows}
+    <div style="margin-top:8px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+      <p class="detail-block-label" style="margin-bottom:8px">Tender Recommendation</p>
+      <p style="font-size:13px;color:var(--text-mid);font-weight:300;line-height:1.6">Recommend <strong style="color:var(--text)">Framestore</strong> as lead VFX house (digital humans + hero energy FX), <strong style="color:var(--text)">Double Negative</strong> for fluid/destruction simulation, and <strong style="color:var(--text)">Milk VFX</strong> for screen work. Total estimated scope: <strong style="color:var(--accent)">${currentData.shots.reduce((a,s)=>a+s.days,0)} artist days</strong> across ${Object.keys(vendors).length} vendors.</p>
+    </div>`;
+}
+
+function toggleCard(i) {
+  document.getElementById('card-'+i).classList.toggle('open');
+}
+
+function switchTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('shotsTab').classList.remove('visible');
+  document.getElementById('summaryTab').classList.remove('visible');
+  document.getElementById('vendorTab').classList.remove('visible');
+  if(tab==='shots') document.getElementById('shotsTab').classList.add('visible');
+  if(tab==='summary') document.getElementById('summaryTab').classList.add('visible');
+  if(tab==='vendor') document.getElementById('vendorTab').classList.add('visible');
+}
+
+function exportCSV() {
+  if(!currentData) return;
+  const headers = ['ID','Scene','Description','Type','Complexity','Technique','Vendor','Days','Frames'];
+  const rows = currentData.shots.map(s=>[s.id,s.scene,`"${s.desc}"`,s.typeLabel,s.complexityLabel,`"${s.technique}"`,s.vendor,s.days,s.frames]);
+  const csv = [headers,...rows].map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'slate-vfx-breakdown.csv';
+  a.click();
+}
+
+function copyToClip() {
+  if(!currentData) return;
+  navigator.clipboard.writeText(JSON.stringify(currentData, null, 2));
+  alert('JSON copied to clipboard');
+}
+
+function exportTxt() {
+  if(!currentData) return;
+  const title = document.getElementById('prodTitle').value || 'Untitled';
+  const totalDays = currentData.shots.reduce((a,s)=>a+s.days,0);
+  let txt = `SLATE VFX BREAKDOWN — ${title}\n${'─'.repeat(60)}\nGenerated by SLATE AI · Powered by Claude (Anthropic)\n\n`;
+  txt += `SUMMARY\n${totalDays} total artist days · ${currentData.shots.length} VFX shots\n\n`;
+  currentData.shots.forEach(s => {
+    txt += `${s.id} — ${s.typeLabel} [${s.complexityLabel}]\n${s.desc}\nTechnique: ${s.technique}\nVendor: ${s.vendor} · Est. ${s.days} days\n\n`;
+  });
+  const blob = new Blob([txt],{type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'slate-vendor-brief.txt';
+  a.click();
+}
+</script>
+</body>
+</html>
